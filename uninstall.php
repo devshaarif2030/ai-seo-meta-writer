@@ -1,7 +1,7 @@
 <?php
 /**
  * Uninstall: remove plugin settings, keys and undo history.
- * Rank Math titles and descriptions you saved stay in place.
+ * Titles and descriptions you saved stay in your SEO plugin.
  *
  * @package AIMW
  */

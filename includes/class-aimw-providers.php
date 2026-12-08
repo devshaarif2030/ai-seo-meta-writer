@@ -24,7 +24,7 @@ class AIMW_Providers {
 	public static function complete( $provider, $model, $system, $user ) {
 		$key = AIMW_Settings::api_key( $provider );
 		if ( '' === $key ) {
-			return new WP_Error( 'aimw_no_key', __( 'No API key saved for this provider. Add one in Settings.', 'ai-meta-writer-for-rank-math' ) );
+			return new WP_Error( 'aimw_no_key', __( 'No API key saved for this provider. Add one in Settings.', 'ai-seo-meta-writer' ) );
 		}
 
 		switch ( $provider ) {
@@ -108,7 +108,7 @@ class AIMW_Providers {
 				break;
 
 			default:
-				return new WP_Error( 'aimw_bad_provider', __( 'Unknown provider.', 'ai-meta-writer-for-rank-math' ) );
+				return new WP_Error( 'aimw_bad_provider', __( 'Unknown provider.', 'ai-seo-meta-writer' ) );
 		}
 
 		$args['timeout'] = 45;
@@ -156,7 +156,7 @@ class AIMW_Providers {
 		}
 
 		if ( '' === trim( $text ) ) {
-			return new WP_Error( 'aimw_empty', __( 'The AI returned an empty answer. Try again or switch model.', 'ai-meta-writer-for-rank-math' ) );
+			return new WP_Error( 'aimw_empty', __( 'The AI returned an empty answer. Try again or switch model.', 'ai-seo-meta-writer' ) );
 		}
 
 		return array(
@@ -186,17 +186,17 @@ class AIMW_Providers {
 		$label  = isset( $labels[ $provider ] ) ? $labels[ $provider ]['label'] : $provider;
 
 		if ( 401 === $code || 403 === $code ) {
-			$hint = __( 'The API key was rejected. Check it in Settings.', 'ai-meta-writer-for-rank-math' );
+			$hint = __( 'The API key was rejected. Check it in Settings.', 'ai-seo-meta-writer' );
 		} elseif ( 429 === $code ) {
-			$hint = __( 'Rate limit reached. The plugin will wait and retry.', 'ai-meta-writer-for-rank-math' );
+			$hint = __( 'Rate limit reached. The plugin will wait and retry.', 'ai-seo-meta-writer' );
 		} elseif ( 404 === $code ) {
-			$hint = __( 'Model not found. Check the model name in Settings.', 'ai-meta-writer-for-rank-math' );
+			$hint = __( 'Model not found. Check the model name in Settings.', 'ai-seo-meta-writer' );
 		} else {
 			$hint = '';
 		}
 
 		/* translators: 1: provider, 2: HTTP code */
-		$msg = sprintf( __( '%1$s returned HTTP %2$d.', 'ai-meta-writer-for-rank-math' ), $label, $code );
+		$msg = sprintf( __( '%1$s returned HTTP %2$d.', 'ai-seo-meta-writer' ), $label, $code );
 		$msg = trim( $msg . ' ' . $hint . ' ' . mb_substr( wp_strip_all_tags( (string) $detail ), 0, 200 ) );
 		return $msg;
 	}

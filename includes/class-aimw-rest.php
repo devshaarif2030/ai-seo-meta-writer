@@ -150,7 +150,7 @@ class AIMW_Rest {
 	}
 
 	/**
-	 * List posts with their current Rank Math values.
+	 * List posts with their current SEO values.
 	 *
 	 * @param WP_REST_Request $req Request.
 	 * @return WP_REST_Response
@@ -200,25 +200,32 @@ class AIMW_Rest {
 				),
 			);
 		};
-		if ( 'title' === $missing ) {
-			$args['meta_query'] = array( $empty( AIMW_Rank_Math::TITLE ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+		$t        = AIMW_SEO::target();
+		$use_meta = AIMW_SEO::meta_filter_ok();
+		if ( in_array( $missing, array( 'title', 'description', 'any' ), true ) && ! $use_meta ) {
+			$args['aimw_missing'] = $missing; // Handled by aioseo_where() below.
+		} elseif ( 'title' === $missing ) {
+			$args['meta_query'] = array( $empty( $t['title'] ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
 		} elseif ( 'description' === $missing ) {
-			$args['meta_query'] = array( $empty( AIMW_Rank_Math::DESC ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+			$args['meta_query'] = array( $empty( $t['desc'] ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
 		} elseif ( 'any' === $missing ) {
 			$args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery
 				'relation' => 'OR',
-				$empty( AIMW_Rank_Math::TITLE ),
-				$empty( AIMW_Rank_Math::DESC ),
+				$empty( $t['title'] ),
+				$empty( $t['desc'] ),
 			);
 		}
 
-		$q     = new WP_Query( $args );
+		add_filter( 'posts_where', array( __CLASS__, 'aioseo_where' ), 10, 2 );
+		$q = new WP_Query( $args );
+		remove_filter( 'posts_where', array( __CLASS__, 'aioseo_where' ), 10 );
+
 		$items = array();
 		foreach ( $q->posts as $post ) {
 			if ( ! current_user_can( 'edit_post', $post->ID ) ) {
 				continue;
 			}
-			$current = AIMW_Rank_Math::get( $post->ID );
+			$current = AIMW_SEO::get( $post->ID );
 			$items[] = array(
 				'id'            => $post->ID,
 				'title'         => html_entity_decode( get_the_title( $post ), ENT_QUOTES, 'UTF-8' ),
@@ -226,8 +233,8 @@ class AIMW_Rest {
 				'edit'          => get_edit_post_link( $post->ID, 'raw' ),
 				'link'          => get_permalink( $post ),
 				'current'       => $current,
-				'current_title' => $current['title'] ? AIMW_Rank_Math::preview( $current['title'], $post->ID ) : '',
-				'has_history'   => (bool) AIMW_Rank_Math::history( $post->ID ),
+				'current_title' => $current['title'] ? AIMW_SEO::preview( $current['title'], $post->ID ) : '',
+				'has_history'   => (bool) AIMW_SEO::history( $post->ID ),
 			);
 		}
 
@@ -239,6 +246,31 @@ class AIMW_Rest {
 				'page'  => $page,
 			)
 		);
+	}
+
+	/**
+	 * "Missing" filter for All in One SEO, which keeps its data in its own table.
+	 *
+	 * @param string   $where SQL.
+	 * @param WP_Query $q     Query.
+	 * @return string
+	 */
+	public static function aioseo_where( $where, $q ) {
+		global $wpdb;
+		$missing = $q->get( 'aimw_missing' );
+		if ( ! $missing ) {
+			return $where;
+		}
+		$table = $wpdb->prefix . 'aioseo_posts';
+		$cols  = array(
+			'title'       => array( 'title' ),
+			'description' => array( 'description' ),
+			'any'         => array( 'title', 'description' ),
+		);
+		$filled = 'any' === $missing ? "a.title <> '' AND a.description <> ''" : "a.{$cols[ $missing ][0]} <> ''";
+		// Posts with no AIOSEO row, or a row with an empty field.
+		$where .= " AND {$wpdb->posts}.ID NOT IN ( SELECT a.post_id FROM {$table} a WHERE {$filled} )";
+		return $where;
 	}
 
 	/**
@@ -279,7 +311,7 @@ class AIMW_Rest {
 	public static function generate( $req ) {
 		$id = (int) $req->get_param( 'id' );
 		if ( ! current_user_can( 'edit_post', $id ) ) {
-			return new WP_Error( 'aimw_forbidden', __( 'You cannot edit this post.', 'ai-meta-writer-for-rank-math' ), array( 'status' => 403 ) );
+			return new WP_Error( 'aimw_forbidden', __( 'You cannot edit this post.', 'ai-seo-meta-writer' ), array( 'status' => 403 ) );
 		}
 		$result = AIMW_Generator::generate( $id, (string) $req->get_param( 'keyword' ) );
 		if ( is_wp_error( $result ) ) {
@@ -290,10 +322,9 @@ class AIMW_Rest {
 				array( 'status' => 'aimw_rate_limit' === $result->get_error_code() ? 429 : 400 ) + ( is_array( $data ) ? $data : array() )
 			);
 		}
-		$settings          = AIMW_Settings::get();
 		$result['id']      = $id;
-		$result['suffix']  = $settings['append_site_name'] ? ' %sep% %sitename%' : '';
-		$result['preview'] = AIMW_Rank_Math::preview( $result['title'] . $result['suffix'], $id );
+		$result['suffix']  = AIMW_SEO::suffix();
+		$result['preview'] = AIMW_SEO::preview( $result['title'] . $result['suffix'], $id );
 		return rest_ensure_response( $result );
 	}
 
@@ -308,7 +339,7 @@ class AIMW_Rest {
 		$batch    = sanitize_key( (string) $req->get_param( 'batch' ) );
 		$batch    = $batch ? $batch : 'b' . time();
 		$settings = AIMW_Settings::get();
-		$suffix   = $settings['append_site_name'] ? ' %sep% %sitename%' : '';
+		$suffix   = AIMW_SEO::suffix();
 		$done     = array();
 		$failed   = array();
 
@@ -321,25 +352,25 @@ class AIMW_Rest {
 			$new = array();
 			if ( isset( $row['title'] ) && '' !== trim( (string) $row['title'] ) ) {
 				$title        = trim( (string) $row['title'] );
-				$new['title'] = ( $suffix && false === strpos( $title, '%sitename%' ) ) ? $title . $suffix : $title;
+				$new['title'] = ( $suffix && false === strpos( $title, trim( $suffix ) ) ) ? $title . $suffix : $title;
 			}
 			if ( isset( $row['description'] ) ) {
 				$new['description'] = (string) $row['description'];
 			}
 			// A keyword the user typed is always saved. An AI suggestion only fills an empty field.
 			$user_kw = ! empty( $row['keyword_user'] );
-			if ( isset( $row['focus_keyword'] ) && ( $user_kw || ( ! empty( $settings['suggest_keyword'] ) && '' === AIMW_Rank_Math::focus_keyword( $id ) ) ) ) {
+			if ( isset( $row['focus_keyword'] ) && ( $user_kw || ( ! empty( $settings['suggest_keyword'] ) && '' === AIMW_SEO::focus_keyword( $id ) ) ) ) {
 				$new['focus_keyword'] = (string) $row['focus_keyword'];
 			}
 			$via    = array(
 				'provider' => isset( $row['provider'] ) ? sanitize_key( $row['provider'] ) : '',
 				'model'    => isset( $row['model'] ) ? sanitize_text_field( $row['model'] ) : '',
 			);
-			$saved  = AIMW_Rank_Math::save( $id, $new, $batch, $via );
+			$saved  = AIMW_SEO::save( $id, $new, $batch, $via );
 			$done[] = array(
 				'id'            => $id,
-				'current'       => AIMW_Rank_Math::get( $id ),
-				'current_title' => isset( $saved['title'] ) ? AIMW_Rank_Math::preview( $saved['title'], $id ) : '',
+				'current'       => AIMW_SEO::get( $id ),
+				'current_title' => isset( $saved['title'] ) ? AIMW_SEO::preview( $saved['title'], $id ) : '',
 			);
 		}
 
@@ -361,22 +392,22 @@ class AIMW_Rest {
 	public static function undo( $req ) {
 		$batch = sanitize_key( (string) $req->get_param( 'batch' ) );
 		if ( $batch ) {
-			return rest_ensure_response( array( 'restored' => AIMW_Rank_Math::undo_batch( $batch ) ) );
+			return rest_ensure_response( array( 'restored' => AIMW_SEO::undo_batch( $batch ) ) );
 		}
 		$id = (int) $req->get_param( 'id' );
 		if ( ! $id || ! current_user_can( 'edit_post', $id ) ) {
-			return new WP_Error( 'aimw_forbidden', __( 'You cannot edit this post.', 'ai-meta-writer-for-rank-math' ), array( 'status' => 403 ) );
+			return new WP_Error( 'aimw_forbidden', __( 'You cannot edit this post.', 'ai-seo-meta-writer' ), array( 'status' => 403 ) );
 		}
-		$restored = AIMW_Rank_Math::undo( $id );
+		$restored = AIMW_SEO::undo( $id );
 		if ( false === $restored ) {
-			return new WP_Error( 'aimw_no_history', __( 'Nothing to undo for this post.', 'ai-meta-writer-for-rank-math' ), array( 'status' => 400 ) );
+			return new WP_Error( 'aimw_no_history', __( 'Nothing to undo for this post.', 'ai-seo-meta-writer' ), array( 'status' => 400 ) );
 		}
 		return rest_ensure_response(
 			array(
 				'id'            => $id,
 				'current'       => $restored,
-				'current_title' => $restored['title'] ? AIMW_Rank_Math::preview( $restored['title'], $id ) : '',
-				'has_history'   => (bool) AIMW_Rank_Math::history( $id ),
+				'current_title' => $restored['title'] ? AIMW_SEO::preview( $restored['title'], $id ) : '',
+				'has_history'   => (bool) AIMW_SEO::history( $id ),
 			)
 		);
 	}
@@ -387,7 +418,7 @@ class AIMW_Rest {
 	 * @return WP_REST_Response
 	 */
 	public static function batches() {
-		return rest_ensure_response( AIMW_Rank_Math::batches() );
+		return rest_ensure_response( AIMW_SEO::batches() );
 	}
 
 	/**
@@ -399,7 +430,7 @@ class AIMW_Rest {
 		$settings = AIMW_Settings::get();
 		$provider = $settings['provider'];
 		if ( 'demo' === $provider ) {
-			return rest_ensure_response( array( 'message' => __( 'Demo mode needs no key. It works offline.', 'ai-meta-writer-for-rank-math' ) ) );
+			return rest_ensure_response( array( 'message' => __( 'Demo mode needs no key. It works offline.', 'ai-seo-meta-writer' ) ) );
 		}
 		$start = microtime( true );
 		$reply = AIMW_Providers::complete(
@@ -414,7 +445,7 @@ class AIMW_Rest {
 		return rest_ensure_response(
 			array(
 				/* translators: 1: model, 2: seconds */
-				'message' => sprintf( __( 'Connected. %1$s answered in %2$s s.', 'ai-meta-writer-for-rank-math' ), $settings['models'][ $provider ], number_format( microtime( true ) - $start, 1 ) ),
+				'message' => sprintf( __( 'Connected. %1$s answered in %2$s s.', 'ai-seo-meta-writer' ), $settings['models'][ $provider ], number_format( microtime( true ) - $start, 1 ) ),
 			)
 		);
 	}

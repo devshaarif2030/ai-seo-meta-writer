@@ -35,7 +35,7 @@ class AIMW_Settings {
 				'model'      => 'gemini-flash-lite-latest',
 				'models'     => array( 'gemini-flash-lite-latest', 'gemini-flash-latest' ),
 				'key_url'    => 'https://aistudio.google.com/apikey',
-				'note'       => __( 'Has a free tier. Good default.', 'ai-meta-writer-for-rank-math' ),
+				'note'       => __( 'Has a free tier. Good default.', 'ai-seo-meta-writer' ),
 				'needs_key'  => true,
 				'key_prefix' => 'AIMW_GEMINI_KEY',
 			),
@@ -44,7 +44,7 @@ class AIMW_Settings {
 				'model'      => 'llama-3.3-70b-versatile',
 				'models'     => array( 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant' ),
 				'key_url'    => 'https://console.groq.com/keys',
-				'note'       => __( 'Has a free tier. Very fast.', 'ai-meta-writer-for-rank-math' ),
+				'note'       => __( 'Has a free tier. Very fast.', 'ai-seo-meta-writer' ),
 				'needs_key'  => true,
 				'key_prefix' => 'AIMW_GROQ_KEY',
 			),
@@ -53,7 +53,7 @@ class AIMW_Settings {
 				'model'      => 'gpt-4.1-nano',
 				'models'     => array( 'gpt-4.1-nano', 'gpt-4.1-mini', 'gpt-4o-mini' ),
 				'key_url'    => 'https://platform.openai.com/api-keys',
-				'note'       => __( 'Paid. Small models cost a fraction of a cent per post.', 'ai-meta-writer-for-rank-math' ),
+				'note'       => __( 'Paid. Small models cost a fraction of a cent per post.', 'ai-seo-meta-writer' ),
 				'needs_key'  => true,
 				'key_prefix' => 'AIMW_OPENAI_KEY',
 			),
@@ -62,16 +62,16 @@ class AIMW_Settings {
 				'model'      => 'claude-haiku-5-5',
 				'models'     => array( 'claude-haiku-5-5', 'claude-sonnet-5-5' ),
 				'key_url'    => 'https://console.anthropic.com/settings/keys',
-				'note'       => __( 'Paid. Strong writing quality.', 'ai-meta-writer-for-rank-math' ),
+				'note'       => __( 'Paid. Strong writing quality.', 'ai-seo-meta-writer' ),
 				'needs_key'  => true,
 				'key_prefix' => 'AIMW_ANTHROPIC_KEY',
 			),
 			'demo'      => array(
-				'label'      => __( 'Demo mode (no AI)', 'ai-meta-writer-for-rank-math' ),
+				'label'      => __( 'Demo mode (no AI)', 'ai-seo-meta-writer' ),
 				'model'      => 'rules',
 				'models'     => array( 'rules' ),
 				'key_url'    => '',
-				'note'       => __( 'No API call. Builds simple drafts from the post title and first sentence so you can try the workflow. Not AI output.', 'ai-meta-writer-for-rank-math' ),
+				'note'       => __( 'No API call. Builds simple drafts from the post title and first sentence so you can try the workflow. Not AI output.', 'ai-seo-meta-writer' ),
 				'needs_key'  => false,
 				'key_prefix' => '',
 			),
@@ -90,6 +90,7 @@ class AIMW_Settings {
 		}
 		return array(
 			'provider'         => 'gemini',
+			'seo_plugin'       => 'auto',
 			'models'           => $models,
 			'site_context'     => '',
 			'tone'             => 'professional',
@@ -195,6 +196,9 @@ class AIMW_Settings {
 		$provider        = isset( $input['provider'] ) ? sanitize_key( $input['provider'] ) : $defaults['provider'];
 		$out['provider'] = array_key_exists( $provider, self::providers() ) ? $provider : $defaults['provider'];
 
+		$seo               = isset( $input['seo_plugin'] ) ? sanitize_key( $input['seo_plugin'] ) : 'auto';
+		$out['seo_plugin'] = ( 'auto' === $seo || array_key_exists( $seo, AIMW_SEO::targets() ) ) ? $seo : 'auto';
+
 		$out['models'] = array();
 		foreach ( self::providers() as $id => $p ) {
 			$model                = isset( $input['models'][ $id ] ) ? sanitize_text_field( wp_unslash( $input['models'][ $id ] ) ) : '';
@@ -261,10 +265,10 @@ class AIMW_Settings {
 	 */
 	public static function tones() {
 		return array(
-			'professional' => __( 'Professional', 'ai-meta-writer-for-rank-math' ),
-			'friendly'     => __( 'Friendly', 'ai-meta-writer-for-rank-math' ),
-			'bold'         => __( 'Bold and direct', 'ai-meta-writer-for-rank-math' ),
-			'plain'        => __( 'Plain and factual', 'ai-meta-writer-for-rank-math' ),
+			'professional' => __( 'Professional', 'ai-seo-meta-writer' ),
+			'friendly'     => __( 'Friendly', 'ai-seo-meta-writer' ),
+			'bold'         => __( 'Bold and direct', 'ai-seo-meta-writer' ),
+			'plain'        => __( 'Plain and factual', 'ai-seo-meta-writer' ),
 		);
 	}
 

@@ -22,7 +22,7 @@ class AIMW_Generator {
 	public static function generate( $post_id, $keyword = '' ) {
 		$post = get_post( $post_id );
 		if ( ! $post ) {
-			return new WP_Error( 'aimw_no_post', __( 'Post not found.', 'ai-meta-writer-for-rank-math' ) );
+			return new WP_Error( 'aimw_no_post', __( 'Post not found.', 'ai-seo-meta-writer' ) );
 		}
 
 		$settings = AIMW_Settings::get();
@@ -112,7 +112,7 @@ class AIMW_Generator {
 			'excerpt'       => trim( wp_strip_all_tags( $post->post_excerpt ) ),
 			'content'       => mb_substr( $content, 0, 2500 ),
 			'terms'         => $terms,
-			'focus_keyword' => AIMW_Rank_Math::focus_keyword( $post->ID ),
+			'focus_keyword' => AIMW_SEO::focus_keyword( $post->ID ),
 			'facts'         => array(),
 		);
 
@@ -234,7 +234,7 @@ class AIMW_Generator {
 			}
 		}
 		if ( ! is_array( $data ) || ( empty( $data['title'] ) && empty( $data['description'] ) ) ) {
-			return new WP_Error( 'aimw_bad_json', __( 'The AI reply was not valid JSON. Try again.', 'ai-meta-writer-for-rank-math' ) );
+			return new WP_Error( 'aimw_bad_json', __( 'The AI reply was not valid JSON. Try again.', 'ai-seo-meta-writer' ) );
 		}
 		return $data;
 	}
@@ -256,11 +256,11 @@ class AIMW_Generator {
 		$warnings = array();
 		if ( mb_strlen( $title ) > $budget + 8 ) {
 			$title      = self::cut( $title, $budget );
-			$warnings[] = __( 'Title was too long and was shortened.', 'ai-meta-writer-for-rank-math' );
+			$warnings[] = __( 'Title was too long and was shortened.', 'ai-seo-meta-writer' );
 		}
 		if ( mb_strlen( $desc ) > (int) $settings['desc_max'] + 25 ) {
 			$desc       = self::cut( $desc, (int) $settings['desc_max'] );
-			$warnings[] = __( 'Description was too long and was shortened.', 'ai-meta-writer-for-rank-math' );
+			$warnings[] = __( 'Description was too long and was shortened.', 'ai-seo-meta-writer' );
 		}
 
 		return array(

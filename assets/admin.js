@@ -1,4 +1,4 @@
-/* AI Meta Writer for Rank Math: bulk screen and settings helpers. No build step. */
+/* AI SEO Meta Writer: bulk screen and settings helpers. No build step. */
 ( function () {
 	'use strict';
 
@@ -148,7 +148,7 @@
 
 		// Action bar.
 		ui.genBtn = h( 'button', { class: 'button button-primary', onclick: generateSelected, text: 'Generate' } );
-		ui.saveBtn = h( 'button', { class: 'button aimw-save', onclick: saveSelected, text: 'Save to Rank Math' } );
+		ui.saveBtn = h( 'button', { class: 'button aimw-save', onclick: saveSelected, text: 'Save to ' + C.seoLabel } );
 		ui.stopBtn = h( 'button', { class: 'button aimw-stop', onclick: function () {
 			state.stop = true;
 		}, text: 'Stop', hidden: true } );
@@ -182,7 +182,7 @@
 					h( 'tr', {}, [
 						h( 'td', { class: 'check-column' }, [ ui.selAll ] ),
 						h( 'th', { class: 'aimw-col-post', text: 'Page' } ),
-						h( 'th', { class: 'aimw-col-current', text: 'Current in Rank Math' } ),
+						h( 'th', { class: 'aimw-col-current', text: 'Current in ' + C.seoLabel } ),
 						h( 'th', { class: 'aimw-col-new', text: 'New (edit before saving)' } ),
 						h( 'th', { class: 'aimw-col-status', text: 'Status' } ),
 					] ),
@@ -359,7 +359,7 @@
 		var cur = it.current;
 		tr.appendChild(
 			h( 'td', { class: 'aimw-col-current' }, [
-				h( 'div', { class: 'aimw-cur-title' + ( cur.title ? '' : ' is-empty' ), text: cur.title ? it.current_title : 'No custom title (Rank Math default)' } ),
+				h( 'div', { class: 'aimw-cur-title' + ( cur.title ? '' : ' is-empty' ), text: cur.title ? it.current_title : 'No custom title (' + C.seoLabel + ' default)' } ),
 				h( 'div', { class: 'aimw-cur-desc' + ( cur.description ? '' : ' is-empty' ), text: cur.description || 'No meta description' } ),
 				cur.focus_keyword ? h( 'div', { class: 'aimw-cur-kw', text: 'Keyword: ' + cur.focus_keyword } ) : null,
 			] )
@@ -389,7 +389,7 @@
 
 			newTd.appendChild( h( 'div', { class: 'aimw-in-row' }, [ title, C.suffix ? h( 'span', { class: 'aimw-suffix', text: C.suffix.trim() } ) : null, tCount ] ) );
 			newTd.appendChild( h( 'div', { class: 'aimw-in-row' }, [ desc, dCount ] ) );
-			newTd.appendChild( h( 'div', { class: 'aimw-in-row aimw-kw-row' }, [ kw, h( 'span', { class: 'aimw-hint', text: row.keywordUser ? 'Your keyword, will be saved' : ( cur.focus_keyword ? 'Existing keyword is kept' : 'AI suggestion, saved if the field is empty' ) } ) ] ) );
+			newTd.appendChild( h( 'div', { class: 'aimw-in-row aimw-kw-row' }, [ kw, h( 'span', { class: 'aimw-hint', text: ! C.seoHasKw ? C.seoLabel + ' has no keyword field, used for writing only' : row.keywordUser ? 'Your keyword, will be saved' : ( cur.focus_keyword ? 'Existing keyword is kept' : 'AI suggestion, saved if the field is empty' ) } ) ] ) );
 			newTd.appendChild( preview );
 			( row.draft.warnings || [] ).forEach( function ( w ) {
 				newTd.appendChild( h( 'div', { class: 'aimw-warn', text: w } ) );
@@ -447,7 +447,7 @@
 		} );
 		ui.genBtn.textContent = ids.length ? 'Generate for ' + ids.length + ' selected' : 'Generate (select items)';
 		ui.genBtn.disabled = state.running || ! ids.length || ! C.hasKey;
-		ui.saveBtn.textContent = drafts.length ? 'Save ' + drafts.length + ' to Rank Math' : 'Save to Rank Math';
+		ui.saveBtn.textContent = drafts.length ? 'Save ' + drafts.length + ' to ' + C.seoLabel : 'Save to ' + C.seoLabel;
 		ui.saveBtn.disabled = state.running || ! drafts.length;
 		ui.stopBtn.hidden = ! state.running;
 	}
@@ -596,7 +596,7 @@
 					row.selected = false;
 					row.draft = null;
 				} );
-				setProgressText( 'Saved ' + res.saved.length + ' to Rank Math.' + ( res.failed.length ? ' ' + res.failed.length + ' could not be saved.' : '' ) + ' You can undo this save below.' );
+				setProgressText( 'Saved ' + res.saved.length + ' to ' + C.seoLabel + '.' + ( res.failed.length ? ' ' + res.failed.length + ' could not be saved.' : '' ) + ' You can undo this save below.' );
 				renderRows();
 				loadBatches();
 			} )
