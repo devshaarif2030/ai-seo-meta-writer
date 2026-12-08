@@ -1,0 +1,33 @@
+{
+	"$schema": "https://playground.wordpress.net/blueprint-schema.json",
+	"meta": {
+		"title": "AI Meta Writer for Rank Math demo",
+		"description": "Bulk SEO titles and meta descriptions saved to Rank Math. Starts in Demo mode with sample coffee shop posts.",
+		"author": "devshaarif2030"
+	},
+	"landingPage": "/wp-admin/admin.php?page=aimw",
+	"preferredVersions": { "php": "8.3", "wp": "latest" },
+	"features": { "networking": true },
+	"login": true,
+	"steps": [
+		{
+			"step": "installPlugin",
+			"pluginData": { "resource": "wordpress.org/plugins", "slug": "seo-by-rank-math" },
+			"options": { "activate": true }
+		},
+		{
+			"step": "installPlugin",
+			"pluginData": {
+				"resource": "git:directory",
+				"url": "https://github.com/devshaarif2030/ai-meta-writer-for-rank-math",
+				"ref": "main",
+				"refType": "branch"
+			},
+			"options": { "activate": true, "targetFolderName": "ai-meta-writer-for-rank-math" }
+		},
+		{
+			"step": "runPHP",
+			"code": "<?php require '/wordpress/wp-load.php'; update_option( 'rank_math_wizard_completed', true ); update_option( 'rank_math_registration_skip', true ); delete_option( 'rank_math_redirect_about' ); delete_transient( '_rank_math_activation_redirect' ); require WP_PLUGIN_DIR . '/ai-meta-writer-for-rank-math/demo/setup.php'; aimw_demo_setup( true );"
+		}
+	]
+}
