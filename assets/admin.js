@@ -167,6 +167,26 @@
 			] )
 		);
 
+		// One keyword for many pages.
+		ui.bulkKw = h( 'input', { type: 'text', class: 'aimw-bulk-kw-in', placeholder: 'e.g. emergency plumber london', 'aria-label': 'Keyword for selected items', onkeydown: function ( e ) {
+			if ( e.key === 'Enter' ) applyBulkKeyword();
+		} } );
+		ui.bulkKwBtn = h( 'button', { class: 'button', text: 'Apply to selected', onclick: applyBulkKeyword } );
+		app.appendChild(
+			h( 'div', { class: 'aimw-bulk-kw' }, [
+				h( 'span', { class: 'aimw-bulk-kw-label', text: 'Same keyword for many pages:' } ),
+				ui.bulkKw,
+				ui.bulkKwBtn,
+				h( 'button', { class: 'button-link', text: 'Clear keywords on selected', onclick: function () {
+					selectedIds().forEach( function ( id ) {
+						state.rows[ id ].keyword = '';
+						state.rows[ id ].keywordUser = false;
+					} );
+					renderRows();
+				} } ),
+			] )
+		);
+
 		// Table.
 		ui.selAll = h( 'input', { type: 'checkbox', 'aria-label': 'Select all', onchange: function () {
 			var on = this.checked;
@@ -281,6 +301,29 @@
 		} );
 	}
 
+	function applyBulkKeyword() {
+		var kw = ui.bulkKw.value.trim();
+		var ids = selectedIds();
+		if ( ! kw || ! ids.length ) {
+			setProgressText( ! ids.length ? 'Select the items first, then apply the keyword.' : 'Type a keyword first.' );
+			return;
+		}
+		ids.forEach( function ( id ) {
+			state.rows[ id ].keyword = kw;
+			state.rows[ id ].keywordUser = true;
+		} );
+		setProgressText( 'Keyword set on ' + ids.length + ' item' + ( ids.length === 1 ? '' : 's' ) + '. Click Generate to write titles with it.' );
+		renderRows();
+	}
+
+	function keywordCount( kw ) {
+		kw = ( kw || '' ).trim().toLowerCase();
+		if ( ! kw ) return 0;
+		return state.items.filter( function ( it ) {
+			return ( state.rows[ it.id ].keyword || '' ).trim().toLowerCase() === kw;
+		} ).length;
+	}
+
 	function setProgressText( t ) {
 		ui.progressText.textContent = t;
 	}
@@ -347,6 +390,7 @@
 						row.keywordUser = true;
 					} } ),
 				] ),
+				keywordCount( row.keyword ) > 1 ? h( 'div', { class: 'aimw-dupe', text: 'Same keyword on ' + keywordCount( row.keyword ) + ' items here. Each one still gets its own title and description.' } ) : null,
 				h( 'div', { class: 'aimw-links' }, [
 					h( 'a', { href: it.edit, text: 'Edit' } ),
 					' · ',

@@ -30,6 +30,7 @@ Writing them by hand takes a few minutes per page. Generic AI tools write one at
 - Site context, tone, language and length rules in Settings. Defaults: title up to 60 characters, description 120 to 155.
 - Adds the separator and site name using each SEO plugin's own variables (optional), so your separator setting still applies.
 - **Your own keywords:** type a target keyword per row before generating. The AI must use it in the title and description, and it is saved as the focus keyword. Leave it empty and the AI suggests one (saved only if the field is empty). An existing focus keyword is used automatically.
+- **One keyword for many pages:** select rows, type a keyword once, click Apply to selected. Each page still gets its own title and description from its own content. Rows that share a keyword are flagged so you can check for overlap.
 - Rate limit handling: waits 20 seconds and retries once on HTTP 429.
 - API keys are never printed back into the page. You can also set them in `wp-config.php`.
 - No build step, no external libraries. Plain PHP and vanilla JS using the WordPress REST API.
