@@ -15,10 +15,11 @@ class AIMW_Generator {
 	/**
 	 * Generate a title, description and focus keyword for a post.
 	 *
-	 * @param int $post_id Post ID.
+	 * @param int    $post_id Post ID.
+	 * @param string $keyword Optional target keyword typed by the user. Wins over the saved one.
 	 * @return array|WP_Error
 	 */
-	public static function generate( $post_id ) {
+	public static function generate( $post_id, $keyword = '' ) {
 		$post = get_post( $post_id );
 		if ( ! $post ) {
 			return new WP_Error( 'aimw_no_post', __( 'Post not found.', 'ai-meta-writer-for-rank-math' ) );
@@ -29,6 +30,10 @@ class AIMW_Generator {
 		$model    = $settings['models'][ $provider ];
 		$budget   = self::title_budget( $settings );
 		$context  = self::context( $post );
+		$keyword  = trim( sanitize_text_field( (string) $keyword ) );
+		if ( '' !== $keyword ) {
+			$context['focus_keyword'] = mb_substr( $keyword, 0, 80 );
+		}
 
 		if ( 'demo' === $provider ) {
 			$raw   = self::demo( $context, $settings, $budget );
@@ -51,6 +56,9 @@ class AIMW_Generator {
 		}
 
 		$clean = self::clean( $raw, $settings, $budget );
+		if ( '' !== $keyword ) {
+			$clean['focus_keyword'] = mb_strtolower( $context['focus_keyword'] );
+		}
 		$clean['provider'] = $provider;
 		$clean['model']    = $model;
 		$clean['usage']    = $usage;
@@ -163,7 +171,8 @@ class AIMW_Generator {
 			'- One or two sentences. No quotes, no emojis, no hashtags.',
 			'',
 			'Rules for "focus_keyword":',
-			'- The 2 to 4 word phrase this page should rank for. Lowercase. If an existing focus keyword is given, return it unchanged.',
+			'- The 2 to 4 word phrase this page should rank for. Lowercase.',
+			'- If a target keyword is given, return it unchanged and use it in both the title and the description.',
 			'',
 			'General:',
 			"- Tone: {$tone}.",
@@ -191,7 +200,7 @@ class AIMW_Generator {
 		$out[] = 'Page title: ' . $ctx['title'];
 		$out[] = 'URL slug: ' . $ctx['slug'];
 		if ( $ctx['focus_keyword'] ) {
-			$out[] = 'Existing focus keyword: ' . $ctx['focus_keyword'];
+			$out[] = 'Target keyword: ' . $ctx['focus_keyword'];
 		}
 		foreach ( $ctx['terms'] as $label => $names ) {
 			$out[] = $label . ': ' . $names;

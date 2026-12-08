@@ -98,9 +98,13 @@ class AIMW_Rest {
 				'callback'            => array( __CLASS__, 'generate' ),
 				'permission_callback' => $can,
 				'args'                => array(
-					'id' => array(
+					'id'      => array(
 						'required' => true,
 						'type'     => 'integer',
+					),
+					'keyword' => array(
+						'type'    => 'string',
+						'default' => '',
 					),
 				),
 			)
@@ -277,7 +281,7 @@ class AIMW_Rest {
 		if ( ! current_user_can( 'edit_post', $id ) ) {
 			return new WP_Error( 'aimw_forbidden', __( 'You cannot edit this post.', 'ai-meta-writer-for-rank-math' ), array( 'status' => 403 ) );
 		}
-		$result = AIMW_Generator::generate( $id );
+		$result = AIMW_Generator::generate( $id, (string) $req->get_param( 'keyword' ) );
 		if ( is_wp_error( $result ) ) {
 			$data = $result->get_error_data();
 			return new WP_Error(
@@ -322,7 +326,9 @@ class AIMW_Rest {
 			if ( isset( $row['description'] ) ) {
 				$new['description'] = (string) $row['description'];
 			}
-			if ( ! empty( $settings['suggest_keyword'] ) && isset( $row['focus_keyword'] ) && '' === AIMW_Rank_Math::focus_keyword( $id ) ) {
+			// A keyword the user typed is always saved. An AI suggestion only fills an empty field.
+			$user_kw = ! empty( $row['keyword_user'] );
+			if ( isset( $row['focus_keyword'] ) && ( $user_kw || ( ! empty( $settings['suggest_keyword'] ) && '' === AIMW_Rank_Math::focus_keyword( $id ) ) ) ) {
 				$new['focus_keyword'] = (string) $row['focus_keyword'];
 			}
 			$via    = array(

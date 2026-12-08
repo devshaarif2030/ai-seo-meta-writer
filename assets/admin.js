@@ -235,6 +235,8 @@
 					var prev = state.rows[ it.id ];
 					state.rows[ it.id ] = {
 						item: it,
+						keyword: prev ? prev.keyword : ( it.current.focus_keyword || '' ).split( ',' )[ 0 ].trim(),
+						keywordUser: prev ? prev.keywordUser : false,
 						draft: prev ? prev.draft : null,
 						status: prev ? prev.status : '',
 						msg: prev ? prev.msg : '',
@@ -338,6 +340,13 @@
 			h( 'td', { class: 'aimw-col-post' }, [
 				h( 'strong', { text: it.title || '(no title)' } ),
 				it.status !== 'publish' ? h( 'span', { class: 'aimw-badge', text: it.status } ) : null,
+				h( 'label', { class: 'aimw-target' }, [
+					h( 'span', { text: 'Target keyword' } ),
+					h( 'input', { type: 'text', value: row.keyword, placeholder: 'optional, AI picks one if empty', disabled: state.running, oninput: function () {
+						row.keyword = this.value;
+						row.keywordUser = true;
+					} } ),
+				] ),
 				h( 'div', { class: 'aimw-links' }, [
 					h( 'a', { href: it.edit, text: 'Edit' } ),
 					' · ',
@@ -375,11 +384,12 @@
 			desc.value = row.draft.description;
 			var kw = h( 'input', { type: 'text', class: 'aimw-in-kw', value: row.draft.focus_keyword || '', placeholder: 'focus keyword', 'aria-label': 'Focus keyword', oninput: function () {
 				row.draft.focus_keyword = this.value;
+				row.keywordUser = true;
 			} } );
 
 			newTd.appendChild( h( 'div', { class: 'aimw-in-row' }, [ title, C.suffix ? h( 'span', { class: 'aimw-suffix', text: C.suffix.trim() } ) : null, tCount ] ) );
 			newTd.appendChild( h( 'div', { class: 'aimw-in-row' }, [ desc, dCount ] ) );
-			newTd.appendChild( h( 'div', { class: 'aimw-in-row aimw-kw-row' }, [ kw, cur.focus_keyword ? h( 'span', { class: 'aimw-hint', text: 'Existing keyword is kept' } ) : null ] ) );
+			newTd.appendChild( h( 'div', { class: 'aimw-in-row aimw-kw-row' }, [ kw, h( 'span', { class: 'aimw-hint', text: row.keywordUser ? 'Your keyword, will be saved' : ( cur.focus_keyword ? 'Existing keyword is kept' : 'AI suggestion, saved if the field is empty' ) } ) ] ) );
 			newTd.appendChild( preview );
 			( row.draft.warnings || [] ).forEach( function ( w ) {
 				newTd.appendChild( h( 'div', { class: 'aimw-warn', text: w } ) );
@@ -502,7 +512,7 @@
 			var attempt = 0;
 			while ( true ) {
 				try {
-					var r = await apiFetch( { path: '/aimw/v1/generate', method: 'POST', data: { id: id } } );
+					var r = await apiFetch( { path: '/aimw/v1/generate', method: 'POST', data: { id: id, keyword: row.keywordUser || row.keyword ? row.keyword : '' } } );
 					row.draft = {
 						title: r.title,
 						description: r.description,
@@ -569,6 +579,7 @@
 						title: r.draft.title,
 						description: r.draft.description,
 						focus_keyword: r.draft.focus_keyword,
+						keyword_user: !! r.keywordUser,
 						provider: r.draft.provider,
 						model: r.draft.model,
 					};

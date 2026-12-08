@@ -28,7 +28,7 @@ Writing them by hand takes a few minutes per page. Generic AI tools write one at
 - Uses only facts from the page. The prompt forbids invented prices, numbers or claims. For products it passes the real price and stock status.
 - Site context, tone, language and length rules in Settings. Defaults: title up to 60 characters, description 120 to 155.
 - Adds `%sep% %sitename%` to titles (optional), so Rank Math keeps your separator and site name.
-- Keeps an existing focus keyword instead of replacing it.
+- **Your own keywords:** type a target keyword per row before generating. The AI must use it in the title and description, and it is saved as the Rank Math focus keyword. Leave it empty and the AI suggests one (saved only if the field is empty). An existing focus keyword is used automatically.
 - Rate limit handling: waits 20 seconds and retries once on HTTP 429.
 - API keys are never printed back into the page. You can also set them in `wp-config.php`.
 - No build step, no external libraries. Plain PHP and vanilla JS using the WordPress REST API.
