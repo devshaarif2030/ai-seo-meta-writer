@@ -58,6 +58,12 @@ class AIMW_Generator {
 		$clean = self::clean( $raw, $settings, $budget );
 		if ( '' !== $keyword ) {
 			$clean['focus_keyword'] = mb_strtolower( $context['focus_keyword'] );
+			if ( false === mb_stripos( $clean['title'], $context['focus_keyword'] ) ) {
+				$clean['warnings'][] = __( 'Your keyword is not in the title. Edit it or click Regenerate.', 'ai-seo-meta-writer' );
+			}
+			if ( false === mb_stripos( $clean['description'], $context['focus_keyword'] ) ) {
+				$clean['warnings'][] = __( 'Your keyword is not in the description. Edit it or click Regenerate.', 'ai-seo-meta-writer' );
+			}
 		}
 		$clean['provider'] = $provider;
 		$clean['model']    = $model;
@@ -172,7 +178,7 @@ class AIMW_Generator {
 			'',
 			'Rules for "focus_keyword":',
 			'- The 2 to 4 word phrase this page should rank for. Lowercase.',
-			'- If a target keyword is given, return it unchanged and use it in both the title and the description.',
+			'- If a target keyword is given, return it unchanged. The exact phrase MUST appear in the title and in the description (you may change letter case only).',
 			'',
 			'General:',
 			"- Tone: {$tone}.",
@@ -327,6 +333,11 @@ class AIMW_Generator {
 			$desc = self::cut( $source, (int) $settings['desc_max'] );
 		}
 		$title = $ctx['title'];
+		$kw    = trim( (string) $ctx['focus_keyword'] );
+		if ( '' !== $kw && false === mb_stripos( $title, $kw ) ) {
+			$short = preg_match( '/^(.{10,}?)(?::| - | \| )/u', $title, $mm ) ? $mm[1] : $title;
+			$title = mb_convert_case( $kw, MB_CASE_TITLE, 'UTF-8' ) . ': ' . $short;
+		}
 		if ( mb_strlen( $title ) > $budget && preg_match( '/^(.{15,}?)(?::| - | \| )/u', $title, $m ) && mb_strlen( $m[1] ) <= $budget ) {
 			$title = $m[1];
 		}

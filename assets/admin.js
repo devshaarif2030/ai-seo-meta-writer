@@ -531,6 +531,10 @@
 	}
 
 	function generateSelected() {
+		// A keyword typed in the bulk bar but not applied yet still counts.
+		if ( ui.bulkKw && ui.bulkKw.value.trim() && selectedIds().length ) {
+			applyBulkKeyword();
+		}
 		runQueue( selectedIds() );
 	}
 
