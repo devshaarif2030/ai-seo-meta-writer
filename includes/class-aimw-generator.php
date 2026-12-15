@@ -58,10 +58,12 @@ class AIMW_Generator {
 		$clean = self::clean( $raw, $settings, $budget );
 		if ( '' !== $keyword ) {
 			$clean['focus_keyword'] = mb_strtolower( $context['focus_keyword'] );
-			if ( false === mb_stripos( $clean['title'], $context['focus_keyword'] ) ) {
+			if ( 'demo' === $provider ) {
+				$clean['warnings'][] = __( 'Demo mode copies the post title and first sentences. It does not write with your keyword. Add a free Gemini key in Settings to get AI titles that use it.', 'ai-seo-meta-writer' );
+			} elseif ( false === mb_stripos( $clean['title'], $context['focus_keyword'] ) ) {
 				$clean['warnings'][] = __( 'Your keyword is not in the title. Edit it or click Regenerate.', 'ai-seo-meta-writer' );
 			}
-			if ( false === mb_stripos( $clean['description'], $context['focus_keyword'] ) ) {
+			if ( 'demo' !== $provider && false === mb_stripos( $clean['description'], $context['focus_keyword'] ) ) {
 				$clean['warnings'][] = __( 'Your keyword is not in the description. Edit it or click Regenerate.', 'ai-seo-meta-writer' );
 			}
 		}
@@ -333,11 +335,6 @@ class AIMW_Generator {
 			$desc = self::cut( $source, (int) $settings['desc_max'] );
 		}
 		$title = $ctx['title'];
-		$kw    = trim( (string) $ctx['focus_keyword'] );
-		if ( '' !== $kw && false === mb_stripos( $title, $kw ) ) {
-			$short = preg_match( '/^(.{10,}?)(?::| - | \| )/u', $title, $mm ) ? $mm[1] : $title;
-			$title = mb_convert_case( $kw, MB_CASE_TITLE, 'UTF-8' ) . ': ' . $short;
-		}
 		if ( mb_strlen( $title ) > $budget && preg_match( '/^(.{15,}?)(?::| - | \| )/u', $title, $m ) && mb_strlen( $m[1] ) <= $budget ) {
 			$title = $m[1];
 		}

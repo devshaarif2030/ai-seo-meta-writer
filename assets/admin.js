@@ -80,6 +80,18 @@
 		if ( ! app ) return;
 		app.textContent = '';
 
+		if ( C.provider === 'demo' ) {
+			app.appendChild(
+				h( 'div', { class: 'notice notice-warning inline aimw-demo-note' }, [
+					h( 'p', {}, [
+						h( 'strong', { text: 'Demo mode: no AI is used. ' } ),
+						'Drafts are copied from the post title and first sentences so you can try the screens. Keywords are saved but not written into the text. ',
+						h( 'a', { href: C.settingsUrl, text: 'Add a free Gemini key in Settings' } ),
+						' for real AI titles and descriptions.',
+					] ),
+				] )
+			);
+		}
 		if ( ! C.hasKey ) {
 			app.appendChild(
 				h( 'div', { class: 'notice notice-info inline aimw-nokey' }, [
