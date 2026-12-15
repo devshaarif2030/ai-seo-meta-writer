@@ -44,7 +44,16 @@
 		btn.addEventListener( 'click', function () {
 			out.className = 'aimw-test-result';
 			out.textContent = 'Testing...';
-			apiFetch( { path: '/aimw/v1/test', method: 'POST' } )
+			var form = btn.closest( 'form' );
+			var picked = form.querySelector( 'input[name$="[provider]"]:checked' );
+			var provider = picked ? picked.value : '';
+			var model = form.querySelector( 'input[name$="[models][' + provider + ']"]' );
+			var key = form.querySelector( 'input[name$="[' + provider + ']"][type=password]' );
+			apiFetch( { path: '/aimw/v1/test', method: 'POST', data: {
+				provider: provider,
+				model: model ? model.value : '',
+				key: key ? key.value : '',
+			} } )
 				.then( function ( r ) {
 					out.className = 'aimw-test-result is-ok';
 					out.textContent = r.message;

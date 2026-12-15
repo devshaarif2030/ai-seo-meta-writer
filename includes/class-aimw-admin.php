@@ -190,7 +190,7 @@ class AIMW_Admin {
 						<?php endforeach; ?>
 					</table>
 					<p>
-						<button type="button" class="button" id="aimw-test"><?php esc_html_e( 'Test saved connection', 'ai-seo-meta-writer' ); ?></button>
+						<button type="button" class="button" id="aimw-test"><?php esc_html_e( 'Test connection', 'ai-seo-meta-writer' ); ?></button>
 						<span id="aimw-test-result" class="aimw-test-result" aria-live="polite"></span>
 					</p>
 				</div>

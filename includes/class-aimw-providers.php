@@ -19,10 +19,11 @@ class AIMW_Providers {
 	 * @param string $model    Model id.
 	 * @param string $system   System prompt.
 	 * @param string $user     User prompt.
+	 * @param string $key      Optional key to use instead of the saved one (connection test).
 	 * @return array|WP_Error  { text: string, usage: array }
 	 */
-	public static function complete( $provider, $model, $system, $user ) {
-		$key = AIMW_Settings::api_key( $provider );
+	public static function complete( $provider, $model, $system, $user, $key = '' ) {
+		$key = '' !== $key ? $key : AIMW_Settings::api_key( $provider );
 		if ( '' === $key ) {
 			return new WP_Error( 'aimw_no_key', __( 'No API key saved for this provider. Add one in Settings.', 'ai-seo-meta-writer' ) );
 		}

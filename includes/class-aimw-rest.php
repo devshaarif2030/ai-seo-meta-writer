@@ -426,9 +426,16 @@ class AIMW_Rest {
 	 *
 	 * @return WP_REST_Response|WP_Error
 	 */
-	public static function test() {
-		$settings = AIMW_Settings::get();
-		$provider = $settings['provider'];
+	public static function test( $req ) {
+		$settings  = AIMW_Settings::get();
+		$providers = AIMW_Settings::providers();
+		$provider  = sanitize_key( (string) $req->get_param( 'provider' ) );
+		$provider  = isset( $providers[ $provider ] ) ? $provider : $settings['provider'];
+		$model     = sanitize_text_field( (string) $req->get_param( 'model' ) );
+		$model     = preg_match( '/^[A-Za-z0-9._:\/-]{1,100}$/', $model ) ? $model : $settings['models'][ $provider ];
+		$key       = trim( sanitize_text_field( (string) $req->get_param( 'key' ) ) );
+		$unsaved   = $provider !== $settings['provider'] || $model !== $settings['models'][ $provider ] || '' !== $key;
+		$settings['models'][ $provider ] = $model;
 		if ( 'demo' === $provider ) {
 			return rest_ensure_response( array( 'message' => __( 'Demo mode needs no key. It works offline.', 'ai-seo-meta-writer' ) ) );
 		}
@@ -437,7 +444,8 @@ class AIMW_Rest {
 			$provider,
 			$settings['models'][ $provider ],
 			'Return only JSON.',
-			'Return {"title":"ok","description":"ok"}'
+			'Return {"title":"ok","description":"ok"}',
+			$key
 		);
 		if ( is_wp_error( $reply ) ) {
 			return new WP_Error( 'aimw_test_failed', $reply->get_error_message(), array( 'status' => 400 ) );
@@ -445,7 +453,8 @@ class AIMW_Rest {
 		return rest_ensure_response(
 			array(
 				/* translators: 1: model, 2: seconds */
-				'message' => sprintf( __( 'Connected. %1$s answered in %2$s s.', 'ai-seo-meta-writer' ), $settings['models'][ $provider ], number_format( microtime( true ) - $start, 1 ) ),
+				'message' => sprintf( __( 'Connected. %1$s answered in %2$s s.', 'ai-seo-meta-writer' ), $settings['models'][ $provider ], number_format( microtime( true ) - $start, 1 ) )
+					. ( $unsaved ? ' ' . __( 'Not saved yet: click Save settings.', 'ai-seo-meta-writer' ) : '' ),
 			)
 		);
 	}
