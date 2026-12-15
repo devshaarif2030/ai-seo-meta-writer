@@ -26,6 +26,7 @@ Writing them by hand takes a few minutes per page. Generic AI tools write one at
 - Providers: **Google Gemini** and **Groq** (both have free tiers), **OpenAI**, **Anthropic Claude**. Model name is editable.
 - **Demo mode** (no AI, no key): simple rule-based drafts so you can try the workflow. Clearly labelled, never presented as AI output.
 - Works with posts, pages, WooCommerce products and any public custom post type.
+- **Rule checks with one retry:** if the AI breaks a rule (title too long, keyword missing, title that is only the keyword, lowercase title), its answer is sent back once with the problems listed. Anything still wrong shows as a warning on the row.
 - Uses only facts from the page. The prompt forbids invented prices, numbers or claims. For products it passes the real price and stock status.
 - Site context, tone, language and length rules in Settings. Defaults: title up to 60 characters, description 120 to 155.
 - Adds the separator and site name using each SEO plugin's own variables (optional), so your separator setting still applies.
@@ -117,10 +118,12 @@ WordPress 6.2+, PHP 7.4+, any supported SEO plugin, WordPress REST API, `wp-api-
 
 - `tests/providers-mock-test.php` checks every AI provider's request format and reply parsing with mocked HTTP responses, plus the 429 handling and length guard.
 - `tests/seo-targets-test.php` saves and undoes values for every supported SEO plugin's fields.
+- `tests/keyword-retry-test.php` checks that a bad first answer is retried and the keyword ends up in Title Case.
 
 ```bash
 wp eval-file tests/providers-mock-test.php
 wp eval-file tests/seo-targets-test.php
+wp eval-file tests/keyword-retry-test.php
 ```
 
 ## Limits

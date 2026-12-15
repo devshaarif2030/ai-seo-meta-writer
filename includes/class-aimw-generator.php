@@ -39,20 +39,47 @@ class AIMW_Generator {
 			$raw   = self::demo( $context, $settings, $budget );
 			$usage = array();
 		} else {
-			$reply = AIMW_Providers::complete(
-				$provider,
-				$model,
-				self::system_prompt( $settings, $budget ),
-				self::user_prompt( $context )
-			);
-			if ( is_wp_error( $reply ) ) {
-				return $reply;
+			$system = self::system_prompt( $settings, $budget );
+			$user   = self::user_prompt( $context );
+			$usage  = array();
+			$raw    = null;
+			$best   = null;
+			// Up to 2 tries: if the first answer breaks a rule, send it back with the problems listed.
+			for ( $try = 0; $try < 2; $try++ ) {
+				$reply = AIMW_Providers::complete( $provider, $model, $system, $user );
+				if ( is_wp_error( $reply ) ) {
+					if ( $best ) {
+						break;
+					}
+					return $reply;
+				}
+				$usage = $reply['usage'];
+				$raw   = self::parse_json( $reply['text'] );
+				if ( is_wp_error( $raw ) ) {
+					if ( $best ) {
+						break;
+					}
+					if ( $try ) {
+						return $raw;
+					}
+					continue;
+				}
+				$issues = self::problems( $raw, $context['focus_keyword'], $keyword, $budget, $settings );
+				if ( ! $best || count( $issues ) < count( $best['issues'] ) ) {
+					$best = array(
+						'raw'    => $raw,
+						'issues' => $issues,
+					);
+				}
+				if ( ! $issues ) {
+					break;
+				}
+				$user = self::user_prompt( $context )
+					. "\n\nYour previous answer was:\n" . wp_json_encode( $raw )
+					. "\nIt broke these rules:\n- " . implode( "\n- ", $issues )
+					. "\nWrite a new answer that fixes all of them.";
 			}
-			$raw = self::parse_json( $reply['text'] );
-			if ( is_wp_error( $raw ) ) {
-				return $raw;
-			}
-			$usage = $reply['usage'];
+			$raw = $best['raw'];
 		}
 
 		$clean = self::clean( $raw, $settings, $budget );
@@ -60,17 +87,109 @@ class AIMW_Generator {
 			$clean['focus_keyword'] = mb_strtolower( $context['focus_keyword'] );
 			if ( 'demo' === $provider ) {
 				$clean['warnings'][] = __( 'Demo mode copies the post title and first sentences. It does not write with your keyword. Add a free Gemini key in Settings to get AI titles that use it.', 'ai-seo-meta-writer' );
-			} elseif ( false === mb_stripos( $clean['title'], $context['focus_keyword'] ) ) {
-				$clean['warnings'][] = __( 'Your keyword is not in the title. Edit it or click Regenerate.', 'ai-seo-meta-writer' );
-			}
-			if ( 'demo' !== $provider && false === mb_stripos( $clean['description'], $context['focus_keyword'] ) ) {
-				$clean['warnings'][] = __( 'Your keyword is not in the description. Edit it or click Regenerate.', 'ai-seo-meta-writer' );
+			} else {
+				$clean['title'] = self::case_keyword( $clean['title'], $context['focus_keyword'] );
+				if ( false === mb_stripos( $clean['title'], $context['focus_keyword'] ) ) {
+					$clean['warnings'][] = __( 'Your keyword is not in the title. Edit it or click Regenerate.', 'ai-seo-meta-writer' );
+				}
+				if ( false === mb_stripos( $clean['description'], $context['focus_keyword'] ) ) {
+					$clean['warnings'][] = __( 'Your keyword is not in the description. Edit it or click Regenerate.', 'ai-seo-meta-writer' );
+				}
 			}
 		}
+		if ( 'demo' !== $provider && self::same_text( $clean['title'], $context['focus_keyword'] ) ) {
+			$clean['warnings'][] = __( 'The title is only the keyword. Add what the page is about, or click Regenerate.', 'ai-seo-meta-writer' );
+		}
+		$clean['title']       = self::upper_first( $clean['title'] );
+		$clean['description'] = self::upper_first( $clean['description'] );
 		$clean['provider'] = $provider;
 		$clean['model']    = $model;
 		$clean['usage']    = $usage;
 		return $clean;
+	}
+
+	/**
+	 * Rule checks on a raw AI answer. Returns plain-English problems for a retry.
+	 *
+	 * @param array  $raw      AI answer.
+	 * @param string $kw       Focus keyword in use.
+	 * @param string $user_kw  Keyword typed by the user ('' if none).
+	 * @param int    $budget   Title budget.
+	 * @param array  $settings Settings.
+	 * @return array
+	 */
+	public static function problems( $raw, $kw, $user_kw, $budget, $settings ) {
+		$title  = isset( $raw['title'] ) ? trim( (string) $raw['title'] ) : '';
+		$desc   = isset( $raw['description'] ) ? trim( (string) $raw['description'] ) : '';
+		$issues = array();
+		if ( mb_strlen( $title ) > $budget + 3 ) {
+			$issues[] = sprintf( 'The title has %d characters. The maximum is %d.', mb_strlen( $title ), $budget );
+		}
+		if ( mb_strlen( $desc ) > (int) $settings['desc_max'] + 10 || mb_strlen( $desc ) < (int) $settings['desc_min'] - 10 ) {
+			$issues[] = sprintf( 'The description has %d characters. It must be between %d and %d.', mb_strlen( $desc ), $settings['desc_min'], $settings['desc_max'] );
+		}
+		if ( '' !== $kw && self::same_text( $title, $kw ) ) {
+			$issues[] = 'The title is only the keyword. It must also say what this page is about.';
+		}
+		if ( '' !== $user_kw ) {
+			if ( false === mb_stripos( $title, $user_kw ) ) {
+				$issues[] = 'The title must contain the exact phrase "' . $user_kw . '".';
+			}
+			if ( false === mb_stripos( $desc, $user_kw ) ) {
+				$issues[] = 'The description must contain the exact phrase "' . $user_kw . '".';
+			}
+		}
+		if ( '' !== $title && preg_match( '/^\p{Ll}/u', $title ) ) {
+			$issues[] = 'The title must start with a capital letter and use Title Case.';
+		}
+		return $issues;
+	}
+
+	/**
+	 * Compare two strings ignoring case, spaces and punctuation.
+	 *
+	 * @param string $a A.
+	 * @param string $b B.
+	 * @return bool
+	 */
+	private static function same_text( $a, $b ) {
+		$n = static function ( $s ) {
+			return trim( preg_replace( '/[^\p{L}\p{N}]+/u', ' ', mb_strtolower( (string) $s ) ) );
+		};
+		return '' !== $n( $b ) && $n( $a ) === $n( $b );
+	}
+
+	/**
+	 * Write the keyword inside a title in Title Case ("best coffee in london" -> "Best Coffee in London").
+	 *
+	 * @param string $title Title.
+	 * @param string $kw    Keyword.
+	 * @return string
+	 */
+	public static function case_keyword( $title, $kw ) {
+		$kw = trim( (string) $kw );
+		if ( '' === $kw ) {
+			return $title;
+		}
+		$small = array( 'a', 'an', 'the', 'and', 'or', 'but', 'in', 'on', 'of', 'for', 'to', 'vs', 'with', 'at', 'by', 'from' );
+		$words = preg_split( '/\s+/u', mb_strtolower( $kw ) );
+		foreach ( $words as $i => $w ) {
+			if ( 0 === $i || ! in_array( $w, $small, true ) ) {
+				$words[ $i ] = mb_strtoupper( mb_substr( $w, 0, 1 ) ) . mb_substr( $w, 1 );
+			}
+		}
+		$cased = implode( ' ', $words );
+		return preg_replace( '/' . preg_quote( $kw, '/' ) . '/iu', $cased, $title, 1 );
+	}
+
+	/**
+	 * Capitalize the first letter.
+	 *
+	 * @param string $s Text.
+	 * @return string
+	 */
+	private static function upper_first( $s ) {
+		return '' === $s ? $s : mb_strtoupper( mb_substr( $s, 0, 1 ) ) . mb_substr( $s, 1 );
 	}
 
 	/**
@@ -169,8 +288,9 @@ class AIMW_Generator {
 			'Return only a JSON object with these keys: "title", "description", "focus_keyword".',
 			'',
 			'Rules for "title":',
-			"- At most {$budget} characters. Do not add the site name, it is added later.",
-			'- Put the main keyword near the start. Make it specific to this page.',
+			"- At most {$budget} characters. Count them. Do not add the site name, it is added later.",
+			'- Say what this page is about, using its own topic, then fit the keyword in naturally near the start. Never return only the keyword.',
+			'- Title Case (capitalize main words, keep small words like in, of, vs, and lowercase). Example: "French Press vs AeroPress: Best Coffee in London at Home".',
 			'- No quotes, no emojis, no ALL CAPS, no clickbait, no trailing period.',
 			'',
 			'Rules for "description":',
